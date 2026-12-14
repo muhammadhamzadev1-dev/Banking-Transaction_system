@@ -22,7 +22,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [true, "Password is required"],
       minLength: [6, "password most be more then 6 characture"],
-      select: false,
+      // select: false,
     },
   },
   { timestamps: true },
@@ -37,7 +37,7 @@ UserSchema.pre("save", async function (next) {
   return next;
 });
 
-UserSchema.method.comparePassword = async function (password) {
+UserSchema.methods.comparePassword = async function (password) {
   return await bcrypt.compare(password, this.password);
 };
 

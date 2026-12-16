@@ -24,6 +24,12 @@ const UserSchema = new mongoose.Schema(
       minLength: [6, "password most be more then 6 characture"],
       // select: false,
     },
+    systemUser: {
+      type: Boolean,
+      default: false,
+      immutable: true,
+      select: false,
+    },
   },
   { timestamps: true },
 );

@@ -54,7 +54,7 @@ accountSchema.methods.getBalance = async function () {
   if (balanceData.lengh === 0) {
     return 0;
   }
-  return balance = await fromUserAccount.getBalance()
+  return balanceData[0].balance 
 };
 const accountModel = mongoose.model("account", accountSchema);
 

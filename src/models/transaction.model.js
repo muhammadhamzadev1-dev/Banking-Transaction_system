@@ -39,6 +39,6 @@ const transactionSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-const transactionModel = mongoose.model.apply("transaction", transactionSchema);
+const transactionModel = mongoose.model("transaction", transactionSchema);
 
 export default transactionModel;

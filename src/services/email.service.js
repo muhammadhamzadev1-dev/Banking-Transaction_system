@@ -1,39 +1,26 @@
-// import nodemailer from "nodemailer";
+// import { Resend } from "resend";
 
-// // Gmail OAuth2 transporter
-// const transporter = nodemailer.createTransport({
-//   host: "smtp.gmail.com",
-//   port: 587,
-//   secure: false,
+// // Initialize Resend only when needed
+// function getResendClient() {
+//   const apiKey = process.env.RESEND_API_KEY;
 
-//   auth: {
-//     type: "OAuth2",
-//     user: process.env.EMAIL_USER,
-//     clientId: process.env.CLIENT_ID,
-//     clientSecret: process.env.CLIENT_SECRET,
-//     refreshToken: process.env.REFRESH_TOKEN,
-//   },
+//   if (!apiKey) {
+//     throw new Error("RESEND_API_KEY is missing. Please check your .env file.");
+//   }
 
-//   connectionTimeout: 30000,
-//   greetingTimeout: 30000,
-//   socketTimeout: 60000,
-// });
+//   return new Resend(apiKey);
+// }
 
-// // Verify Gmail connection
+// // Verify email configuration
 // async function verifyEmailConnection() {
 //   try {
-//     await transporter.verify();
+//     getResendClient();
 
-//     console.log("Gmail SMTP connected successfully!");
+//     console.log("Resend email service configured successfully!");
 
 //     return true;
 //   } catch (error) {
-//     console.error("Gmail connection failed:", {
-//       message: error.message,
-//       code: error.code,
-//       command: error.command,
-//     });
-
+//     console.error("Email configuration error:", error.message);
 //     return false;
 //   }
 // }
@@ -41,29 +28,29 @@
 // // Send email
 // async function sendEmail(to, subject, text, html) {
 //   try {
+//     const resend = getResendClient();
+
 //     console.log("Sending email to:", to);
 
-//     const info = await transporter.sendMail({
-//       from: `"Backend Transaction System" <${process.env.EMAIL_USER}>`,
-//       to,
+//     const { data, error } = await resend.emails.send({
+//       from: "Backend Transaction System <onboarding@resend.dev>",
+//       to: [to],
 //       subject,
 //       text,
 //       html,
 //     });
 
+//     if (error) {
+//       console.error("Email sending failed:", error);
+//       throw new Error(error.message);
+//     }
+
 //     console.log("Email sent successfully!");
-//     console.log("Message ID:", info.messageId);
-//     console.log("Accepted:", info.accepted);
-//     console.log("Rejected:", info.rejected);
+//     console.log("Email ID:", data.id);
 
-//     return info;
+//     return data;
 //   } catch (error) {
-//     console.error("Email sending failed:", {
-//       message: error.message,
-//       code: error.code,
-//       command: error.command,
-//     });
-
+//     console.error("Email service error:", error.message);
 //     throw error;
 //   }
 // }
@@ -141,7 +128,7 @@ async function verifyEmailConnection() {
   }
 }
 
-// Send email
+// Common email sending function
 async function sendEmail(to, subject, text, html) {
   try {
     const resend = getResendClient();
@@ -208,10 +195,71 @@ Backend Transaction System
   return await sendEmail(userEmail, subject, text, html);
 }
 
+// Transaction email
+async function sendTransactionEmail(userEmail, name, amount, toAccount) {
+  const subject = "Bank Transaction Successful";
+
+  const text = `
+Hello ${name},
+
+Your transaction has been completed successfully.
+
+Transaction Details:
+
+Amount: ${amount}
+Transferred To: ${toAccount}
+
+Thank you for banking with us.
+
+Regards,
+Backend Transaction System
+`;
+
+  const html = `
+    <div style="font-family: Arial; padding: 20px; color: #333;">
+
+      <h2 style="color: green;">
+        Transaction Successful!
+      </h2>
+
+      <p>Hello ${name},</p>
+
+      <p>
+        Your bank transaction has been completed successfully.
+      </p>
+
+      <div style="background: #f4f4f4; padding: 15px; border-radius: 8px;">
+
+        <h3>Transaction Details</h3>
+
+        <p>
+          <strong>Amount:</strong> ${amount}
+        </p>
+
+        <p>
+          <strong>Transferred To:</strong> ${toAccount}
+        </p>
+
+      </div>
+
+      <p>Thank you for banking with us.</p>
+
+      <p>
+        Regards,<br>
+        Backend Transaction System
+      </p>
+
+    </div>
+  `;
+
+  return await sendEmail(userEmail, subject, text, html);
+}
+
 // Export email service
 const emailService = {
   sendEmail,
   sendRegisterationEmail,
+  sendTransactionEmail,
   verifyEmailConnection,
 };
 

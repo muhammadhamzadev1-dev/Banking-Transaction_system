@@ -152,12 +152,21 @@ Backend Transaction System
   return await sendEmail(userEmail, subject, text, html);
 }
 
+async function sendTransactionFailureEmail(userEmail, name, Amount, toAccount) {
+  const subject = `Transaction failed`;
+  const text = `Hello ${name},\n\n We regret to inform you that your transaction `;
+  const html = `<p>Hello ${name},</p> We regret to inform you that your transaction`;
+  await sendEmail(userEmail, subject, text, html);
+}
+
 // Export email service
 const emailService = {
   sendEmail,
   sendRegisterationEmail,
   sendTransactionEmail,
   verifyEmailConnection,
+  sendTransactionEmail,
+  sendTransactionFailureEmail,
 };
 
 export default emailService;

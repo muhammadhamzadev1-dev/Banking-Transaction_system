@@ -31,6 +31,7 @@ const UserSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
       select: false,
+      immutable: true,
     },
   },
   { timestamps: true },

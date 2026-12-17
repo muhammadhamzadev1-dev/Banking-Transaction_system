@@ -1,5 +1,7 @@
 import express from "express";
+// middleware
 import authMiddleware from "../middleware/auth.middleware.js";
+
 import createAccountController, {
   getUserAccountController,
   getAccountBalanceController,
@@ -26,6 +28,7 @@ router.get("/", authMiddleware, getUserAccountController);
  *- GET Balance of all accounts of the legged-in user
  *- Protected Route
  */
+// router.get("/balance/:accountId", authMiddleware, getUserAccountController);
 router.get("/balance/:accountId", authMiddleware, getAccountBalanceController);
 
 export default router;

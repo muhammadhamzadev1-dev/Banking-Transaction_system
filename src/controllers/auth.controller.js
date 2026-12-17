@@ -1,6 +1,10 @@
-import userModel from "../models/user.model.js";
 import jwt from "jsonwebtoken";
+/**
+ *Data Base Schema Files import
+ */
+import userModel from "../models/user.model.js";
 import emailService from "../services/email.service.js";
+import blacklistModel from "../models/blackList.model.js";
 
 // User Register Controller
 async function userRegisterController(req, res) {
@@ -67,8 +71,6 @@ async function userRegisterController(req, res) {
  * User Register Controller
  * POST /api/auth/register
  */
-
-// User Login Controller
 async function userLoginController(req, res) {
   try {
     const { email, password } = req.body;
@@ -119,9 +121,29 @@ async function userLoginController(req, res) {
 }
 
 /**
- * User Login Controller
- * POST /api/auth/login
+ * User Logout Controller
+ * POST /api/auth/logout
  */
+async function userLogoutController(req, res) {
+  const token = req.cookies.token || req.headers.authorization?.split(" ")[1];
 
-// Export Controllers
-export { userRegisterController, userLoginController };
+  if (!token) {
+    return res.status(400).json({
+      message: "Unauthorized access. Token is missing.",
+    });
+  }
+  res.cookie("token", "");
+  await blacklistModel.create({ token: token });
+
+  res.status(200).json({
+    message: "Logout successful",
+  });
+}
+
+const authController = {
+  userLoginController,
+  userRegisterController,
+  userLogoutController,
+};
+
+export default authController;

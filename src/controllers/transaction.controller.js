@@ -61,7 +61,7 @@ async function createTransactionController(req, res) {
         message: "Transaction is still PENDING",
       });
     }
-    if (isTransactionAlreadyExists.staus === "FAILED") {
+    if (isTransactionAlreadyExists.status === "FAILED") {
       return res.status(500).json({
         message: "Transaction is still failed , please retry",
       });
@@ -168,7 +168,7 @@ export async function createInitialFundsTransaction(req, res) {
   }
 
   const fromUserAccount = await accountModel.findOne({
-    systemUser: true,
+    // systemUser: true,
     user: req.user._id,
   });
 
@@ -183,35 +183,36 @@ export async function createInitialFundsTransaction(req, res) {
   const session = await mongoose.startSession();
   session.startTransaction();
 
-  const transaction = new transactionModel.create(
-    {
-      fromAccount: fromUserAccount._id,
-      toAccount,
-      amount,
-      idempotencykey,
-      status: "PENDING",
-    },
+  const transaction = new transactionModel.create({
+    fromAccount: fromUserAccount._id,
+    toAccount,
+    amount,
+    idempotencykey,
+    status: "PENDING",
+  });
+
+  const debitLegderEntry = await ledgerModel.create(
+    [
+      {
+        account: fromUserAccount,
+        amount: amount,
+        transaction: transaction._id,
+        type: "DEBIT",
+      },
+    ],
     { session },
   );
-
-  const debitLegderEntry = await ledgerModel.create([
-    {
-      account: fromUserAccount,
-      amount: amount,
-      transaction: transaction._id,
-      type: "DEBIT",
-    },
+  const creditLedgerEntry = await ledgerModel.create(
+    [
+      {
+        account: fromUserAccount,
+        amount: amount,
+        transaction: transaction._id,
+        type: "CREDIT",
+      },
+    ],
     { session },
-  ]);
-  const creditLedgerEntry = await ledgerModel.create([
-    {
-      account: fromUserAccount,
-      amount: amount,
-      transaction: transaction._id,
-      type: "CREDIT",
-    },
-    { session },
-  ]);
+  );
   ((transaction.status = "COMPLETED"), await transaction.save({ session }));
   await session.commitTransaction();
   session.endSession();

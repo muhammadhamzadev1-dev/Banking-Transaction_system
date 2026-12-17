@@ -1,29 +1,32 @@
 import mongoose from "mongoose";
-// user properties >> username , email password
 import bcrypt from "bcryptjs";
+
 const UserSchema = new mongoose.Schema(
   {
     email: {
       type: String,
-      required: [true, "email is required"],
+      required: [true, "Email is required"],
       trim: true,
       lowercase: true,
-      Math: [
+      match: [
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
         "Please enter a valid email address",
       ],
-      unique: ["Email is Already Exists"],
+      unique: true,
     },
+
     name: {
       type: String,
-      required: [true, "name is required"],
+      required: [true, "Name is required"],
+      trim: true,
     },
+
     password: {
       type: String,
       required: [true, "Password is required"],
-      minLength: [6, "password most be more then 6 characture"],
-      // select: false,
+      minlength: [6, "Password must be at least 6 characters"],
     },
+
     systemUser: {
       type: Boolean,
       default: false,
@@ -33,18 +36,20 @@ const UserSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-UserSchema.pre("save", async function (next) {
+// Hash password before saving
+UserSchema.pre("save", async function () {
   if (!this.isModified("password")) {
-    return next;
+    return;
   }
-  const hash = await bcrypt.hash(this.password, 10);
-  this.password = hash;
-  return next;
+
+  this.password = await bcrypt.hash(this.password, 10);
 });
 
+// Compare login password with stored password hash
 UserSchema.methods.comparePassword = async function (password) {
-  return await bcrypt.compare(password, this.password);
+  return bcrypt.compare(password, this.password);
 };
 
 const userModel = mongoose.model("user", UserSchema);
+
 export default userModel;

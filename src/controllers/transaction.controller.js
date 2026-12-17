@@ -22,14 +22,30 @@ async function createTransactionController(req, res) {
   /**
    * 1. Validate request
    */
-  const { fromAccount, toAccount, amount, idempotencykey } = req.body;
-  if (!fromAccount || !toAccount || !amount || !idempotencykey) {
+  const { fromAccount, toAccount, amount, idempotencyKey } = req.body;
+  const transactionAmount = Number(amount);
+
+  if (
+    !fromAccount ||
+    !toAccount ||
+    !idempotencyKey ||
+    !Number.isFinite(transactionAmount) ||
+    transactionAmount <= 0
+  ) {
     return res.status(400).json({
-      message: "FromAccount , toAccount, amount, & idempotencykey",
+      message:
+        "Valid accounts, positive amount and idempotencyKey are required",
     });
   }
+  // const transactionAmount = Number(amount);
+  // if (!fromAccount || !toAccount || !amount || !idempotencyKey) {
+  //   return res.status(400).json({
+  //     message: "FromAccount , toAccount, amount, & idempotencyKey",
+  //   });
+  // }
   const fromUserAccount = await accountModel.findOne({
     _id: fromAccount,
+    user: req.user._id,
   });
 
   const toUserAccount = await accountModel.findOne({
@@ -46,7 +62,7 @@ async function createTransactionController(req, res) {
    * 2. Validate Idempotency
    */
   const isTransactionAlreadyExists = await transactionModel.findOne({
-    idempotencykey: idempotencykey,
+    idempotencyKey: idempotencyKey.trim(),
   });
 
   if (isTransactionAlreadyExists) {
@@ -76,10 +92,18 @@ async function createTransactionController(req, res) {
    * 3. Check Account Status
    *
    */
-  if (fromAccount.status !== "ACTIVE" || toUserAccount.status !== "ACTIVE") {
+  // if (fromAccount.status !== "ACTIVE" || toUserAccount.status !== "ACTIVE") {
+  //   return res.status(400).json({
+  //     message:
+  //       "Both fromAccount and toAccount must be ACTIVE to process Transaction",
+  //   });
+  // }
+  if (
+    fromUserAccount.status !== "ACTIVE" ||
+    toUserAccount.status !== "ACTIVE"
+  ) {
     return res.status(400).json({
-      message:
-        "Both fromAccount and toAccount must be ACTIVE to process Transaction",
+      message: "Both accounts must be ACTIVE",
     });
   }
 
@@ -87,13 +111,20 @@ async function createTransactionController(req, res) {
    * 4.Derive Sender Balance from ledger
 
    */
+  // const balance = await fromUserAccount.getBalance();
+  // if (balance < amount) {
+  //   return res.status(400).json({
+  //     message: `Insufficient balance. Currenct is ${balance}. Requested amount ${amount}`,
+  //   });
+  // }
+
   const balance = await fromUserAccount.getBalance();
-  if (balance < amount) {
+
+  if (balance < transactionAmount) {
     return res.status(400).json({
-      message: `Insufficient balance. Currenct is ${balance}. Requested amount ${amount}`,
+      message: "Insufficient balance",
     });
   }
-
   /**
    * 5.Create Transaction [PENDING]
    */
@@ -105,7 +136,7 @@ async function createTransactionController(req, res) {
       fromAccount,
       toAccount,
       amount,
-      idempotencykey,
+      idempotencyKey,
       status: "PENDING",
     },
     { session },
@@ -113,7 +144,7 @@ async function createTransactionController(req, res) {
 
   const debitLegderEntry = await ledgerModel.create(
     {
-      account: fromAccount,
+      account: fromAccount._id,
       amount: amount,
       transaction: transaction._id,
       type: "DEBIT",
@@ -122,7 +153,7 @@ async function createTransactionController(req, res) {
   );
   const creditLedgerEntry = await ledgerModel.create(
     {
-      account: toAccount,
+      account: toAccount._id,
       amount: amount,
       transaction: transaction._id,
       type: "CREDIT",
@@ -151,11 +182,11 @@ async function createTransactionController(req, res) {
 }
 
 export async function createInitialFundsTransaction(req, res) {
-  const { toAccount, amount, idempotencykey } = req.body;
+  const { toAccount, amount, idempotencyKey } = req.body;
 
-  if (!toAccount || !amount || !idempotencykey) {
+  if (!toAccount || !amount || !idempotencyKey) {
     return res.status(400).json({
-      message: "toAccount , amount and idempotencykey are required",
+      message: "toAccount , amount and idempotencyKey are required",
     });
   }
   const toUserAccount = await accountModel.findOne({
@@ -183,18 +214,30 @@ export async function createInitialFundsTransaction(req, res) {
   const session = await mongoose.startSession();
   session.startTransaction();
 
-  const transaction = new transactionModel.create({
-    fromAccount: fromUserAccount._id,
-    toAccount,
-    amount,
-    idempotencykey,
-    status: "PENDING",
-  });
+  // const [transaction] = new transactionModel.create({
+  //   fromAccount: fromUserAccount._id,
+  //   toAccount,
+  //   amount,
+  //   idempotencyKey,
+  //   status: "PENDING",
+  // });
+  const [transaction] = await transactionModel.create(
+    [
+      {
+        fromAccount: fromUserAccount._id,
+        toAccount,
+        amount,
+        idempotencyKey,
+        status: "PENDING",
+      },
+    ],
+    { session },
+  );
 
   const debitLegderEntry = await ledgerModel.create(
     [
       {
-        account: fromUserAccount,
+        account: fromUserAccount._id,
         amount: amount,
         transaction: transaction._id,
         type: "DEBIT",
@@ -205,7 +248,7 @@ export async function createInitialFundsTransaction(req, res) {
   const creditLedgerEntry = await ledgerModel.create(
     [
       {
-        account: fromUserAccount,
+        account: toUserAccount._id,
         amount: amount,
         transaction: transaction._id,
         type: "CREDIT",
@@ -213,7 +256,9 @@ export async function createInitialFundsTransaction(req, res) {
     ],
     { session },
   );
-  ((transaction.status = "COMPLETED"), await transaction.save({ session }));
+  // ((transaction.status = "COMPLETED"), await transaction.save({ session }));
+  transaction.status = "COMPLETED";
+  await transaction.save({ session });
   await session.commitTransaction();
   session.endSession();
 

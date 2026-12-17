@@ -9,22 +9,21 @@ const transactionSchema = new mongoose.Schema(
     },
     toAccount: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "acccount",
+      ref: "account",
       required: [true, "Transaction must be associated with a to account"],
     },
     status: {
       type: String,
       enum: {
-        values: ["PENDING ", "COMPLETED", "FAILED", "REVERSED"],
-        message:
-          "Status can be either PENDING , COMPLETED , FAILED OR REVERSED",
+        values: ["PENDING", "COMPLETED", "FAILED", "REVERSED"],
+        message: "Invalid Transaction status",
       },
       default: "PENDING",
     },
     amount: {
       type: Number,
       required: [true, "Amount is required for creating a transaction"],
-      min: [0, "Transaction amount cannot be negative"],
+      min: [0.01, "Transaction amount must be greater then zero"],
     },
     idempotencyKey: {
       type: String,
@@ -32,6 +31,7 @@ const transactionSchema = new mongoose.Schema(
         true,
         "idempotency key is required for creating a transaction",
       ],
+      trim: true,
       index: true,
       unique: true,
     },
